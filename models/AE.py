@@ -1,4 +1,5 @@
 
+import keras
 from keras.layers import Input, Conv2D, Flatten, Dense, Conv2DTranspose, Reshape, Lambda, Activation, BatchNormalization, LeakyReLU, Dropout
 from keras.models import Model
 from keras import backend as K
@@ -73,7 +74,7 @@ class Autoencoder():
             if self.use_dropout:
                 x = Dropout(rate = 0.25)(x)
 
-        shape_before_flattening = K.int_shape(x)[1:]
+        shape_before_flattening = x.shape[1:]
 
         x = Flatten()(x)
         encoder_output= Dense(self.z_dim, name='encoder_output')(x)
@@ -84,7 +85,7 @@ class Autoencoder():
         ### THE DECODER
         decoder_input = Input(shape=(self.z_dim,), name='decoder_input')
 
-        x = Dense(np.prod(shape_before_flattening))(decoder_input)
+        x = Dense(int(np.prod(shape_before_flattening)))(decoder_input)
         x = Reshape(shape_before_flattening)(x)
 
         for i in range(self.n_layers_decoder):
@@ -122,11 +123,10 @@ class Autoencoder():
 
     def compile(self, learning_rate):
         self.learning_rate = learning_rate
-
-        optimizer = Adam(lr=learning_rate)
+        optimizer = Adam(learning_rate=learning_rate)
 
         def r_loss(y_true, y_pred):
-            return K.mean(K.square(y_true - y_pred), axis = [1,2,3])
+            return keras.ops.mean(keras.ops.square(y_true - y_pred), axis = [1,2,3])
 
         self.model.compile(optimizer=optimizer, loss = r_loss)
 
@@ -154,9 +154,6 @@ class Autoencoder():
 
         self.plot_model(folder)
 
-        
-
-
     def load_weights(self, filepath):
         self.model.load_weights(filepath)
 
@@ -166,7 +163,7 @@ class Autoencoder():
         custom_callback = CustomCallback(run_folder, print_every_n_batches, initial_epoch, self)
         lr_sched = step_decay_schedule(initial_lr=self.learning_rate, decay_factor=lr_decay, step_size=1)
 
-        checkpoint2 = ModelCheckpoint(os.path.join(run_folder, 'weights/weights.h5'), save_weights_only = True, verbose=1)
+        checkpoint2 = ModelCheckpoint(os.path.join(run_folder, 'weights/check.weights.h5'), save_weights_only = True, verbose=1)
 
         callbacks_list = [checkpoint2, custom_callback, lr_sched]
 
@@ -184,5 +181,3 @@ class Autoencoder():
         plot_model(self.model, to_file=os.path.join(run_folder ,'viz/model.png'), show_shapes = True, show_layer_names = True)
         plot_model(self.encoder, to_file=os.path.join(run_folder ,'viz/encoder.png'), show_shapes = True, show_layer_names = True)
         plot_model(self.decoder, to_file=os.path.join(run_folder ,'viz/decoder.png'), show_shapes = True, show_layer_names = True)
-
-
